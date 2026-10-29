@@ -20,7 +20,8 @@ Status CopyIfNotSameCUDABuffer(OpKernelContext* ctx, size_t number_of_values,
     updated_values->Reserve(number_of_values);
     for (size_t input_idx = 0; input_idx < number_of_values; ++input_idx) {
       const Tensor& source_tensor = values->Get(input_idx);
-      std::unique_ptr<Tensor> target_tensor = Tensor::Create(source_tensor.DataType(), source_tensor.Shape(), alloc);
+      std::unique_ptr<Tensor> target_tensor = Tensor::Create(source_tensor.DataType(), source_tensor.Shape(), alloc,
+                                                             ctx->GetComputeStream());
 
       CUDA_RETURN_IF_ERROR(cudaMemcpyAsync(target_tensor->MutableDataRaw(),
                                            source_tensor.DataRaw(),

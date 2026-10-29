@@ -78,18 +78,18 @@ Status SoftmaxGrad::ComputeInternal(OpKernelContext* ctx) const {
     TensorShape transposed_input_shape(transposed_input_dims);
 
     // Allocate a temporary tensor to hold transposed input
-    auto temp_input0 = Tensor::Create(Y->DataType(), transposed_input_shape, alloc);
+    auto temp_input0 = Tensor::Create(Y->DataType(), transposed_input_shape, alloc, GetAllocationStream(ctx));
     ORT_RETURN_IF_ERROR(
         Transpose::DoTranspose(GetDeviceProp(), Stream(ctx), GetCublasHandle(ctx), permutation, *Y, *temp_input0));
     transposed_Y = std::move(temp_input0);
 
-    auto temp_input1 = Tensor::Create(dY->DataType(), transposed_input_shape, alloc);
+    auto temp_input1 = Tensor::Create(dY->DataType(), transposed_input_shape, alloc, GetAllocationStream(ctx));
     ORT_RETURN_IF_ERROR(
         Transpose::DoTranspose(GetDeviceProp(), Stream(ctx), GetCublasHandle(ctx), permutation, *dY, *temp_input1));
     transposed_dY = std::move(temp_input1);
 
     // Allocate memory for the intermediate output
-    transposed_dX = Tensor::Create(dX->DataType(), transposed_input_shape, alloc);
+    transposed_dX = Tensor::Create(dX->DataType(), transposed_input_shape, alloc, GetAllocationStream(ctx));
 
     axis = rank - 1;
     element_count = static_cast<int>(transposed_input_dims[rank - 1]);

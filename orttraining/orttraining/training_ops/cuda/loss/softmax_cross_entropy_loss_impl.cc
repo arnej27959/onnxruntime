@@ -11,8 +11,9 @@
 namespace onnxruntime {
 namespace cuda {
 
-OrtValue AllocateTensorInMLValue(const MLDataType data_type, const TensorShape& shape, AllocatorPtr& allocator) {
-  auto new_tensor = Tensor::Create(data_type, shape, allocator);
+OrtValue AllocateTensorInMLValue(const MLDataType data_type, const TensorShape& shape, AllocatorPtr& allocator,
+                                 onnxruntime::Stream* stream) {
+  auto new_tensor = Tensor::Create(data_type, shape, allocator, stream);
   auto ml_tensor = DataTypeImpl::GetType<Tensor>();
   return OrtValue{new_tensor.release(), ml_tensor,
                   ml_tensor->GetDeleteFunc()};
@@ -103,7 +104,7 @@ Status SoftmaxCrossEntropyLoss<T, TLabel, TOut>::ComputeInternal(OpKernelContext
   if (logit_shape.NumDimensions() > 2) {
     ORT_RETURN_IF_ERROR(ctx->GetTempSpaceAllocator(&alloc));
     onnxruntime::contrib::GetPermutationAndShape(true, logit_shape, new_shape, permutations);
-    transpose_output = AllocateTensorInMLValue(logit.DataType(), new_shape, alloc);
+    transpose_output = AllocateTensorInMLValue(logit.DataType(), new_shape, alloc, GetAllocationStream(ctx));
     ORT_RETURN_IF_ERROR(cuda::Transpose::DoTranspose(cuda::Transpose(info), ctx->GetComputeStream(), permutations, logit,
                                                      *transpose_output.GetMutable<Tensor>()));
     logit_data = (*transpose_output.GetMutable<Tensor>()).template Data<T>();
@@ -232,7 +233,7 @@ Status SoftmaxCrossEntropyLossGrad<T, TLabel, TOut>::ComputeInternal(OpKernelCon
   if (probability_shape.NumDimensions() > 2) {
     ORT_RETURN_IF_ERROR(ctx->GetTempSpaceAllocator(&alloc));
     onnxruntime::contrib::GetPermutationAndShape(true, probability_shape, new_shape, permutations);
-    transpose_output = AllocateTensorInMLValue(log_prob.DataType(), new_shape, alloc);
+    transpose_output = AllocateTensorInMLValue(log_prob.DataType(), new_shape, alloc, GetAllocationStream(ctx));
     ORT_RETURN_IF_ERROR(cuda::Transpose::DoTranspose(cuda::Transpose(info), ctx->GetComputeStream(), permutations,
                                                      log_prob, *transpose_output.GetMutable<Tensor>()));
     log_prob_data = (*transpose_output.GetMutable<Tensor>()).Data<T>();

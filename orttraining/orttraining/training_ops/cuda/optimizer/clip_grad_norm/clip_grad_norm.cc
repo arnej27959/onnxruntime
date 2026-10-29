@@ -36,8 +36,8 @@ Status GetL2Norm(cudaStream_t stream, InlinedVector<int>& tensor_sizes,
   return Status::OK();
 }
 
-Status PopulateOutput(cudaStream_t stream, AllocatorPtr alloc, const TensorSeq* gradients,
-                      TensorSeq** clipped_gradients) {
+Status PopulateOutput(cudaStream_t stream, onnxruntime::Stream* alloc_stream, AllocatorPtr alloc,
+                      const TensorSeq* gradients, TensorSeq** clipped_gradients) {
   // If the output buffer is the same as the input buffer, the planner has
   // decided to reuse the buffer. No need to perform a memcpy in that case.
   if (gradients == *clipped_gradients) {
@@ -49,7 +49,7 @@ Status PopulateOutput(cudaStream_t stream, AllocatorPtr alloc, const TensorSeq* 
   for (size_t gradient_idx = 0; gradient_idx < gradients->Size(); ++gradient_idx) {
     const Tensor& source_tensor = gradients->Get(gradient_idx);
     std::unique_ptr<Tensor> target_tensor = Tensor::Create(source_tensor.DataType(),
-                                                           source_tensor.Shape(), alloc);
+                                                           source_tensor.Shape(), alloc, alloc_stream);
     CUDA_RETURN_IF_ERROR(cudaMemcpyAsync(target_tensor->MutableDataRaw(),
                                          source_tensor.DataRaw(),
                                          source_tensor.SizeInBytes(),
@@ -98,7 +98,7 @@ Status InplaceClipGradNorm::ComputeInternal(OpKernelContext* ctx) const {
 
   // Populate the output sequence tensors.
   TensorSeq* clipped_gradients = ctx->Output<TensorSeq>(0);
-  ORT_RETURN_IF_ERROR(PopulateOutput(Stream(ctx), alloc, gradients, &clipped_gradients));
+  ORT_RETURN_IF_ERROR(PopulateOutput(Stream(ctx), GetAllocationStream(ctx), alloc, gradients, &clipped_gradients));
 
   return Status::OK();
 }
