@@ -33,6 +33,7 @@ inline bool HasKvCacheLayoutConfig(const ConfigOptions& config_options) {
       kOrtSessionOptionsKvCacheFormatV,
       kOrtSessionOptionsKvCacheGranularityK,
       kOrtSessionOptionsKvCacheGranularityV,
+      kOrtSessionOptionsKvCacheWindow,
       kOrtSessionOptionsKvCacheStreamedInputs,
   };
   for (const char* key : kKeys) {
