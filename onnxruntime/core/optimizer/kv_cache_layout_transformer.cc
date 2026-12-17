@@ -851,7 +851,7 @@ Status KvCacheLayoutTransformer::ApplyImpl(Graph& graph, bool& modified, int gra
       }
     }
     if (!format_rewrite && !(tier_requested && !already_tiered)) {
-      continue;
+      return Status::OK();
     }
 
     if (format_rewrite) {
