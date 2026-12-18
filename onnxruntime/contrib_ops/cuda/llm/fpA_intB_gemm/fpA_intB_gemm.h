@@ -100,6 +100,18 @@ class CutlassFpAIntBGemmRunnerInterface {
   static constexpr int MAX_N_TILE_SM90 = 256;
 };
 
+// The SM whose mixed-GEMM kernels to dispatch for a runner targeting `sm`, given the architecture the loaded device
+// code was compiled for (kernel_arch, i.e. __CUDA_ARCH__ / 10; 0 if unknown). GemmFpAIntB::operator() picks the kernel
+// tag from __CUDA_ARCH__, so the Sm89 kernels only run from code compiled for SM89. A build without SM89 device code
+// (for example CMAKE_CUDA_ARCHITECTURES=86) runs older code on Ada GPUs and must dispatch the kernels of the tag that
+// code runs: Sm80 for code compiled for SM80 to SM88, Sm75 for code compiled for SM75 to SM79.
+inline int FpAIntBDispatchSm(int sm, int kernel_arch) {
+  if (sm != 89 || kernel_arch == 0 || kernel_arch >= 89) {
+    return sm;
+  }
+  return kernel_arch < 80 ? 75 : 80;
+}
+
 // Shared, stateless workspace-size formula for the fpA_intB / weight-only CUTLASS GEMM. This is the
 // single source of truth funnelled through by all three call sites (Phase-A memory roadmap, issue
 // microsoft/onnxruntime#29775):
@@ -190,7 +202,7 @@ class CutlassFpAIntBGemmRunner : public virtual CutlassFpAIntBGemmRunnerInterfac
 
   std::vector<tkc::CutlassGemmConfig> getConfigs() const override;
 
-  void setArch(int sm) override { sm_ = sm; }
+  void setArch(int sm) override { sm_ = FpAIntBDispatchSm(sm, kernel_arch_); }
 
   void setUseSm90Native(bool use) override { use_sm90_native_ = use; }
 
@@ -207,6 +219,8 @@ class CutlassFpAIntBGemmRunner : public virtual CutlassFpAIntBGemmRunnerInterfac
 
  private:
   int sm_;
+  // Architecture the device code loaded for this runner's kernels was compiled for (see FpAIntBDispatchSm).
+  int kernel_arch_{0};
   int multi_processor_count_;
   bool use_sm90_native_{false};
 };

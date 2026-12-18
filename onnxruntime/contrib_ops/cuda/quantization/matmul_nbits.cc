@@ -976,8 +976,10 @@ void MatMulNBits<T>::InitGemmProfiler(int sm) {
   //     tactics (tile_config_sm90) and getWorkspaceSize() reserves the stream-K workspace; opt in to
   //     the native kernel via setUseSm90Native(true).
   //   - Non-Hopper compact mode: target SM75 below Ampere, SM89 on Ada, and the SM80 compatibility
-  //     kernel otherwise. Full mode retains its existing device-specific selection, except that an
-  //     SM90 device using the SM80 weight layout is forced to the SM80 compatibility path.
+  //     kernel otherwise. On Ada the runner falls back to SM80 (or SM75) when the loaded device code
+  //     predates SM89 (see FpAIntBDispatchSm). Full mode retains its existing device-specific
+  //     selection, except that an SM90 device using the SM80 weight layout is forced to the SM80
+  //     compatibility path.
 #if USE_COMPACT_FPA_INTB_GEMM
   const int runner_sm = sm_ < 80 ? sm_ : (sm_ == 89 ? 89 : 80);
   weightOnlyGemmRunner_->setArch(runner_sm);

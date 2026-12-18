@@ -340,12 +340,31 @@ void dispatch_gemm_to_cutlass(ActivationType const* A, WeightType const* B, Scal
   }
 }
 
+// Empty kernel compiled in the same translation unit, and so with the same device images, as the mixed-GEMM kernels of
+// Runner. Its attributes tell which image the driver loads for the current device.
+template <typename Runner>
+__global__ void FpAIntBArchProbeKernel() {}
+
+// __CUDA_ARCH__ / 10 of the device code loaded for Runner's kernels on the current device, or 0 if none can be loaded.
+template <typename Runner>
+int LoadedFpAIntBKernelArch() {
+  cudaFuncAttributes attributes{};
+  if (cudaFuncGetAttributes(&attributes, FpAIntBArchProbeKernel<Runner>) != cudaSuccess) {
+    (void)cudaGetLastError();
+    return 0;
+  }
+  // ptxVersion is the virtual architecture the code was compiled for, which is what __CUDA_ARCH__ reflects; the
+  // binary version can be higher (for example an sm_89 cubin built from compute_80).
+  return attributes.ptxVersion;
+}
+
 template <typename ActivationType, typename WeightType, cutlass::WeightOnlyQuantOp QuantOp, typename ScaleZeroType,
           typename BiasType, typename OutputType>
 CutlassFpAIntBGemmRunner<ActivationType, WeightType, QuantOp, ScaleZeroType, BiasType,
                          OutputType>::CutlassFpAIntBGemmRunner() {
   ORT_LLM_LOG_ENTRY();
-  sm_ = ::onnxruntime::llm::common::getSMVersion();
+  kernel_arch_ = LoadedFpAIntBKernelArch<CutlassFpAIntBGemmRunner>();
+  sm_ = FpAIntBDispatchSm(::onnxruntime::llm::common::getSMVersion(), kernel_arch_);
   multi_processor_count_ = ::onnxruntime::llm::common::getMultiProcessorCount();
 }
 

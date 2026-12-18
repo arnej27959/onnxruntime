@@ -135,6 +135,23 @@ TEST(MatMulNBitsWorkspace, DeterministicTacticsIgnoreProfiledCache) {
   }
 }
 
+TEST(MatMulNBitsWorkspace, FpAIntBDispatchSmMatchesLoadedDeviceCode) {
+  using onnxruntime::llm::kernels::cutlass_kernels::FpAIntBDispatchSm;
+  // Ada with SM89 device code keeps the Sm89 kernels.
+  EXPECT_EQ(FpAIntBDispatchSm(89, 89), 89);
+  // Ada running code compiled for SM80/SM86 (no SM89 image, or PTX JIT from compute_80) must use the Sm80 kernels.
+  EXPECT_EQ(FpAIntBDispatchSm(89, 86), 80);
+  EXPECT_EQ(FpAIntBDispatchSm(89, 80), 80);
+  // Ada running code compiled for SM75 (PTX JIT from compute_75) must use the Sm75 kernels.
+  EXPECT_EQ(FpAIntBDispatchSm(89, 75), 75);
+  // Unknown device code leaves the target alone.
+  EXPECT_EQ(FpAIntBDispatchSm(89, 0), 89);
+  // Other targets are unaffected.
+  for (int sm : {75, 80, 86, 90, 100, 120}) {
+    EXPECT_EQ(FpAIntBDispatchSm(sm, 80), sm);
+  }
+}
+
 TEST(MatMulNBitsWorkspace, DeterministicTacticsUseSupportedStages) {
   using namespace onnxruntime::llm::cutlass_extensions;
   using onnxruntime::llm::kernels::cutlass_kernels::CutlassFpAIntBGemmRunner;
