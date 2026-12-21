@@ -304,10 +304,12 @@ inline Plan SelectPlan(const Descriptor& desc, size_t smem_per_block_optin) {
         const size_t prep = SplitPrepareSmemBytes(bt, desc.head_size_qk, desc.head_size_v);
         const int narrow = 32;
         const size_t scan_narrow = SplitScanSmemBytes(bt, desc.head_size_qk, narrow);
-        const int dvb = (2 * scan_narrow <= smem_per_block_optin ||
-                         (bt == 32 && is_sm120_discrete && batch * desc.num_heads_v * 2 <= 96))
-                            ? narrow
-                            : 64;
+        int dvb = (2 * scan_narrow <= smem_per_block_optin ||
+                   (bt == 32 && is_sm120_discrete && batch * desc.num_heads_v * 2 <= 96))
+                      ? narrow
+                      : 64;
+        // The wide block is only an occupancy preference; keep the narrow one when the wide does not fit.
+        if (SplitScanSmemBytes(bt, desc.head_size_qk, dvb) > smem_per_block_optin) dvb = narrow;
         const size_t scan = SplitScanSmemBytes(bt, desc.head_size_qk, dvb);
         if (prep <= smem_per_block_optin && scan <= smem_per_block_optin) {
           plan.engine = Engine::kChunkedSplit;
